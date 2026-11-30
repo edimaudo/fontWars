@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import type { InitPayload } from '../../shared/types';
 import { formatScore } from '../../shared/format';
-import { equipFlair, loadLeaderboard, setNotifications, shareResult } from '../api';
+import { equipFlair, setNotifications, shareResult } from '../api';
 import { isWebPreview } from '../platform';
 import { getRoundStudyGuide } from '../../shared/progression';
 
@@ -19,11 +19,14 @@ export function ResultCard({ game, onOpenSettings, onHome }: Props) {
   const [notificationBusy, setNotificationBusy] = useState(false);
   const [push, setPush] = useState(game.push);
   const [message, setMessage] = useState('');
-  const [leaders, setLeaders] = useState<Array<{ username: string; score: number }>>([]);
   const correctCount = game.results.filter((entry) => entry.result.isCorrect).length;
   const accuracyPercent = game.results.length ? Math.round((correctCount / game.results.length) * 100) : 0;
   const completed = game.results.length;
 
+  // Today's leader data is intentionally disabled for both desktop and mobile.
+  // Keep this fetch logic commented in case the feature is deliberately restored later.
+  /*
+  const [leaders, setLeaders] = useState<Array<{ username: string; score: number }>>([]);
   useEffect(() => {
     if (game.isArchive) return;
     let active = true;
@@ -34,6 +37,7 @@ export function ResultCard({ game, onOpenSettings, onHome }: Props) {
     });
     return () => { active = false; };
   }, [game.date, game.isArchive]);
+  */
 
   async function postResult() {
     setSharing(true);
@@ -81,19 +85,39 @@ export function ResultCard({ game, onOpenSettings, onHome }: Props) {
         <div className="wordmark"><span className="wordmark-regular">font</span><span className="wordmark-bold">Wars</span></div>
       </header>
 
-      <section className="score-hero" aria-labelledby="score-heading">
-        <h1 id="score-heading" className="result-heading">Your score</h1>
-        <div className="score-number">
-          <span className="score-value">{formatScore(game.totalScore)}</span>
-          <span className="score-unit">points</span>
-        </div>
-        <div className="score-meta">
-          <span>{correctCount}/{completed} correct · {accuracyPercent}%</span>
-          {!isWebPreview() && <span>{game.playerCount > 1 ? `Top ${game.percentile ?? 100}%` : 'First on the board'}</span>}
-          {game.streak > 0 && <span>{game.streak} day streak</span>}
-        </div>
-        <p className="score-subline">{completed} of 5 rounds complete</p>
-      </section>
+      <div className="result-overview" aria-label="Game summary">
+        <section className="score-hero" aria-labelledby="score-heading">
+          <h1 id="score-heading" className="result-heading">Your score</h1>
+          <div className="score-number">
+            <span className="score-value">{formatScore(game.totalScore)}</span>
+            <span className="score-unit">points</span>
+          </div>
+          {!isWebPreview() && (
+            <div className="score-meta">
+              <span>{game.playerCount > 1 ? `Top ${game.percentile ?? 100}%` : 'First on the board'}</span>
+            </div>
+          )}
+        </section>
+
+        <section className="score-statistics" aria-label="Performance summary">
+          <article className="score-stat">
+            <span className="score-stat-label">Correct answers</span>
+            <strong className="score-stat-value">{correctCount} / {completed}</strong>
+          </article>
+          <article className="score-stat">
+            <span className="score-stat-label">Accuracy</span>
+            <strong className="score-stat-value">{accuracyPercent}%</strong>
+          </article>
+          <article className="score-stat">
+            <span className="score-stat-label">Rounds completed</span>
+            <strong className="score-stat-value">{completed} of 5</strong>
+          </article>
+          <article className="score-stat">
+            <span className="score-stat-label">Day streak</span>
+            <strong className="score-stat-value">{game.streak} {game.streak === 1 ? 'day' : 'days'}</strong>
+          </article>
+        </section>
+      </div>
 
       <section className="answer-strip-section" aria-labelledby="rounds-heading">
         <div className="section-heading"><span id="rounds-heading">Your rounds</span><small>Choose a round</small></div>
@@ -116,6 +140,13 @@ export function ResultCard({ game, onOpenSettings, onHome }: Props) {
           const entry = game.results[selected];
           return (
             <div className="specimen-drawer">
+              <div className="drawer-kicker">
+                <span>Round {entry.result.round}</span>
+                <strong className={entry.result.isCorrect ? 'drawer-correct' : 'drawer-missed'}>
+                  {entry.result.isCorrect ? 'Correct' : 'Not correct'}
+                </strong>
+                <span>{formatScore(entry.result.roundScore)} pts</span>
+              </div>
               <div className="drawer-head"><b>{entry.font.name}</b></div>
               <p>{getRoundStudyGuide(entry.result.round).feedback}</p>
               {!isWebPreview() && (
@@ -135,18 +166,19 @@ export function ResultCard({ game, onOpenSettings, onHome }: Props) {
         </section>
       )}
 
-      {!game.isArchive && (
-        <section className="leaderboard-section" aria-labelledby="leaderboard-heading" aria-live="polite">
-          <div className="section-heading"><span id="leaderboard-heading">Today’s leaders</span><small>Top 10</small></div>
-          {leaders.length > 0 ? (
-            <ol className="leaderboard-list">
-              {leaders.map((entry, index) => (
-                <li key={`${entry.username}-${index}`}><span><b>{index + 1}</b>{entry.username}</span><strong>{formatScore(entry.score)}</strong></li>
-              ))}
-            </ol>
-          ) : <p className="muted-note">No scores yet.</p>}
-        </section>
-      )}
+      {/* Today's leader information is intentionally disabled on desktop and mobile.
+          The shared JSX is retained here as a comment rather than hidden with CSS.
+      <section className="leaderboard-section" aria-labelledby="leaderboard-heading" aria-live="polite">
+        <div className="section-heading"><span id="leaderboard-heading">Today’s leaders</span><small>Top 10</small></div>
+        {leaders.length > 0 ? (
+          <ol className="leaderboard-list">
+            {leaders.map((entry, index) => (
+              <li key={`${entry.username}-${index}`}><span><b>{index + 1}</b>{entry.username}</span><strong>{formatScore(entry.score)}</strong></li>
+            ))}
+          </ol>
+        ) : <p className="muted-note">No scores yet.</p>}
+      </section>
+      */}
 
       {game.unlockedFlairs.length > 0 && (
         <section className="unlock-section">

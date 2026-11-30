@@ -395,7 +395,7 @@ body.game-body .end-game-actions .text-button { min-height: 48px; border-radius:
 @media (max-width: 720px) {
   body.game-body .game-shell {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(118px, .72fr) minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(118px, min(18dvh, 150px)) minmax(0, 1fr) auto;
     gap: 8px; padding: 9px 13px calc(9px + env(safe-area-inset-bottom));
   }
   body.game-body .game-header { grid-column: 1; grid-row: 1; gap: 6px; }
@@ -462,4 +462,222 @@ body.game-body .end-game-actions .text-button { min-height: 48px; border-radius:
   button, .font-option, .specimen-canvas, .end-game-dialog { border: 1px solid ButtonText; }
   button:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 3px solid Highlight; outline-offset: 3px; }
   body.game-body .round-progress span.progress-done, body.game-body .timer-track i { forced-color-adjust: none; background: Highlight; }
+}
+
+/* Desktop gameplay: place the specimen card above the answer choices. */
+@media (min-width: 721px) {
+  body.game-body .game-shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto clamp(250px, 34vh, 340px) minmax(190px, 1fr) auto;
+    row-gap: clamp(12px, 1.8vh, 20px);
+  }
+  body.game-body .specimen-canvas {
+    grid-column: 1;
+    grid-row: 2;
+    width: min(100%, 1040px);
+    height: clamp(230px, 32vh, 330px);
+    min-height: 230px;
+    max-height: 330px;
+    justify-self: center;
+  }
+  body.game-body .specimen-phrase { font-size: clamp(40px, 5vw, 72px); }
+  body.game-body .foundry-options,
+  body.game-body .reveal-panel {
+    grid-column: 1;
+    grid-row: 3;
+    width: min(100%, 1020px);
+    justify-self: center;
+    overflow: visible;
+  }
+  body.game-body .foundry-options { align-self: start; justify-content: flex-start; gap: 14px; }
+  body.game-body .option-grid { gap: 12px 16px; }
+  body.game-body .font-option { min-height: clamp(70px, 8vh, 90px); }
+  body.game-body .game-actions-footer { grid-row: 4; }
+}
+
+/* Desktop results: distribute the score, performance metrics and round review
+   across the available width instead of compressing every detail into one card. */
+@media (min-width: 901px) {
+  body.game-body .result-page {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    gap: clamp(14px, 1.8vh, 20px);
+    width: min(100%, 1320px);
+    padding: clamp(20px, 2.6vw, 36px);
+  }
+  body.game-body .result-brand-row { grid-column: 1; grid-row: 1; }
+  body.game-body .result-overview {
+    grid-column: 1;
+    grid-row: 2;
+    display: grid;
+    grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+    align-items: stretch;
+    gap: clamp(14px, 1.6vw, 22px);
+    min-width: 0;
+  }
+  body.game-body .score-hero {
+    display: flex;
+    min-width: 0;
+    min-height: 208px;
+    flex-direction: column;
+    justify-content: center;
+    padding: clamp(22px, 2.5vw, 34px);
+    border-radius: 24px;
+  }
+  body.game-body .result-heading { font-size: 25px; }
+  body.game-body .score-number { font-size: clamp(68px, 7.2vw, 104px); }
+  body.game-body .score-number .score-unit { font-size: 22px; }
+  body.game-body .score-meta { margin-top: 14px; }
+  body.game-body .score-meta span {
+    display: inline-flex;
+    min-height: 32px;
+    align-items: center;
+    padding: 5px 11px;
+    border-radius: 99px;
+    background: var(--surface);
+    color: var(--text-soft);
+    font-size: 13px;
+    font-weight: 750;
+  }
+  body.game-body .score-statistics {
+    display: grid;
+    min-width: 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  body.game-body .score-stat {
+    display: flex;
+    min-width: 0;
+    min-height: 96px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 8px;
+    padding: clamp(15px, 1.8vw, 23px);
+    border: 2px solid var(--border);
+    border-radius: 21px;
+    background: var(--surface);
+    box-shadow: 0 4px 0 var(--border);
+  }
+  body.game-body .score-stat-label {
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  body.game-body .score-stat-value {
+    color: var(--text);
+    font-size: clamp(24px, 2.5vw, 34px);
+    font-weight: 850;
+    letter-spacing: -.04em;
+    line-height: 1.05;
+    font-variant-numeric: tabular-nums;
+  }
+  body.game-body .answer-strip-section {
+    display: grid;
+    grid-column: 1;
+    grid-row: 3;
+    grid-template-columns: minmax(0, 1.1fr) minmax(300px, .9fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    align-content: stretch;
+    gap: 14px clamp(16px, 2vw, 26px);
+    min-width: 0;
+    min-height: 0;
+    padding: clamp(16px, 2vw, 24px);
+    border: 2px solid var(--border);
+    border-radius: 23px;
+    background: var(--surface-soft);
+  }
+  body.game-body .answer-strip-section > .section-heading {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  body.game-body .answer-strip {
+    display: grid;
+    grid-column: 1;
+    grid-row: 2;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-content: start;
+    gap: 10px;
+    min-width: 0;
+  }
+  body.game-body .answer-tile { min-height: clamp(84px, 10vh, 106px); }
+  body.game-body .specimen-drawer {
+    display: flex;
+    grid-column: 2;
+    grid-row: 2;
+    align-self: stretch;
+    min-width: 0;
+    flex-direction: column;
+    justify-content: center;
+    gap: 15px;
+    margin: 0;
+    padding: clamp(18px, 2vw, 26px);
+    border-radius: 20px;
+  }
+  body.game-body .drawer-kicker { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; color: var(--muted); font-size: 13px; font-weight: 750; }
+  body.game-body .drawer-kicker strong { padding: 5px 10px; border-radius: 99px; font-size: 12px; font-weight: 850; }
+  body.game-body .drawer-kicker .drawer-correct { background: var(--success-bg); color: var(--success); }
+  body.game-body .drawer-kicker .drawer-missed { background: var(--danger-bg); color: var(--danger); }
+  body.game-body .drawer-head b { font-size: clamp(22px, 2vw, 28px); }
+  body.game-body .specimen-drawer p { max-width: 58ch; font-size: 16px; line-height: 1.6; }
+  body.game-body .community-actions,
+  body.game-body .unlock-section,
+  body.game-body .reminder-row,
+  body.game-body .result-page > .inline-error { grid-column: 1; }
+  body.game-body .community-actions { width: min(100%, 560px); justify-self: center; }
+  body.game-body .result-actions-footer { justify-self: center; margin-top: auto; }
+}
+
+
+/* Tablet results retain the score/metrics split but return the round review to
+   a vertical flow until there is enough width for the full desktop dashboard. */
+@media (min-width: 721px) and (max-width: 900px) {
+  body.game-body .result-page { display: flex; flex-direction: column; gap: 14px; padding: 18px 22px; }
+  body.game-body .result-overview { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); align-items: stretch; gap: 12px; }
+  body.game-body .score-hero { display: flex; min-height: 176px; flex-direction: column; justify-content: center; padding: 18px; }
+  body.game-body .score-number { font-size: clamp(54px, 7vw, 76px); }
+  body.game-body .score-statistics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  body.game-body .score-stat { display: flex; min-width: 0; min-height: 78px; flex-direction: column; justify-content: center; gap: 6px; padding: 12px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
+  body.game-body .score-stat-label { color: var(--muted); font-size: 12px; font-weight: 700; }
+  body.game-body .score-stat-value { color: var(--text); font-size: clamp(20px, 3vw, 28px); font-weight: 850; line-height: 1.05; }
+  body.game-body .answer-strip-section { display: block; padding: 16px; border: 2px solid var(--border); border-radius: 21px; background: var(--surface-soft); }
+  body.game-body .answer-strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
+  body.game-body .answer-tile { min-height: 80px; padding: 7px 6px; }
+  body.game-body .specimen-drawer { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; padding: 16px; }
+  body.game-body .drawer-kicker { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 7px 10px; color: var(--muted); font-size: 12px; font-weight: 750; }
+  body.game-body .drawer-kicker strong { padding: 4px 8px; border-radius: 99px; font-size: 11px; font-weight: 850; }
+  body.game-body .drawer-kicker .drawer-correct { background: var(--success-bg); color: var(--success); }
+  body.game-body .drawer-kicker .drawer-missed { background: var(--danger-bg); color: var(--danger); }
+  body.game-body .result-actions-footer { width: min(100%, 560px); margin: 0 auto; }
+}
+
+/* Keep the compact, single-column flow on phones; the metrics become their own
+   two-column set of tiles, and the answer list remains above its round details. */
+@media (max-width: 720px) {
+  body.game-body .foundry-options { justify-content: flex-start; padding-top: 2px; }
+  body.game-body .result-page { display: flex; flex-direction: column; }
+  body.game-body .result-overview { display: flex; flex-direction: column; gap: 10px; }
+  body.game-body .score-statistics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  body.game-body .score-stat {
+    display: flex;
+    min-width: 0;
+    min-height: 76px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+    padding: 11px 12px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--surface);
+  }
+  body.game-body .score-stat-label { color: var(--muted); font-size: 12px; font-weight: 700; line-height: 1.2; }
+  body.game-body .score-stat-value { color: var(--text); font-size: clamp(20px, 5.4vw, 27px); font-weight: 850; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  body.game-body .answer-strip-section { display: block; }
+  body.game-body .specimen-drawer { margin-top: 12px; }
+  body.game-body .drawer-kicker { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 7px 10px; color: var(--muted); font-size: 12px; font-weight: 750; }
+  body.game-body .drawer-kicker strong { padding: 4px 8px; border-radius: 99px; font-size: 11px; font-weight: 850; }
+  body.game-body .drawer-kicker .drawer-correct { background: var(--success-bg); color: var(--success); }
+  body.game-body .drawer-kicker .drawer-missed { background: var(--danger-bg); color: var(--danger); }
 }

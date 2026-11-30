@@ -49,6 +49,18 @@ describe('fontWars application accessibility contracts', () => {
     expect(result).not.toContain('/ 5,000');
   });
 
+  it('places desktop answers below the specimen and spreads results across the page', () => {
+    const css = read('../src/client/duo-app-design.css');
+    const result = read('../src/client/components/ResultCard.tsx');
+    expect(css).toContain('grid-template-rows: auto clamp(250px, 34vh, 340px) minmax(190px, 1fr) auto');
+    expect(css).toContain('grid-column: 1;\n    grid-row: 3;');
+    expect(result).toContain('className="result-overview"');
+    expect(result).toContain('className="score-statistics"');
+    expect(result).toContain('className="score-stat"');
+    expect(result).toContain('Today’s leader data is intentionally disabled');
+    expect(result).toContain('Today’s leader information is intentionally disabled on desktop and mobile');
+  });
+
   it('keeps theme and data management in Settings with bottom navigation', () => {
     const settings = read('../src/client/components/SettingsPage.tsx');
     expect(settings).toContain('Appearance');
@@ -66,6 +78,6 @@ describe('fontWars application accessibility contracts', () => {
     expect(css).toContain('@media (max-width: 390px)');
     expect(css).toContain('@media (max-height: 620px)');
     expect(css).toContain('@media (forced-colors: active)');
-    expect(css).toContain('grid-template-rows: auto minmax(118px, .72fr) minmax(0, 1fr) auto');
+    expect(css).toContain('grid-template-rows: auto minmax(118px, min(18dvh, 150px)) minmax(0, 1fr) auto');
   });
 });
