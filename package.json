@@ -1,0 +1,47 @@
+{
+  "name": "fontwars",
+  "version": "1.0.0",
+  "private": true,
+  "description": "fontWars \u2014 a daily typographic identification duel for Reddit Devvit Web",
+  "engines": {
+    "node": ">=24.18.0"
+  },
+  "scripts": {
+    "dev": "devvit playtest",
+    "dev:web-preview": "npm run content:generate && vite --host 0.0.0.0 --mode web-preview",
+    "build:web-preview": "npm run content:generate -- --strict && vite build --mode web-preview",
+    "build:client": "vite build",
+    "build:server": "esbuild src/server/index.ts --bundle --platform=node --format=cjs --target=node22 --external:@devvit/* --external:hono --outfile=dist/server/index.js",
+    "build": "npm run typecheck && npm run build:client && npm run build:server",
+    "typecheck": "tsc --noEmit -p tsconfig.client.json && tsc --noEmit -p tsconfig.server.json && tsc --noEmit -p tsconfig.tests.json && tsc --noEmit -p tsconfig.buildtools.json",
+    "test": "vitest run",
+    "test:ui": "vitest run tests/accessibilityContract.test.ts tests/themeAndVisualContract.test.ts tests/applicationDesignContract.test.ts",
+    "deploy": "npm run build && devvit upload",
+    "launch": "npm run build && devvit publish",
+    "login": "devvit login",
+    "content:generate": "node scripts/generate-content-manifest.mjs",
+    "predev": "node scripts/generate-content-manifest.mjs --strict",
+    "prebuild": "node scripts/generate-content-manifest.mjs --strict",
+    "pretest": "node scripts/generate-content-manifest.mjs",
+    "dev:watch": "node scripts/watch-devvit.mjs"
+  },
+  "dependencies": {
+    "@devvit/analytics": "^0.15.0",
+    "@devvit/redis": "^0.15.0",
+    "@devvit/web": "^0.15.0",
+    "hono": "^4.8.2",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.30",
+    "@types/react": "^19.1.8",
+    "@types/react-dom": "^19.1.7",
+    "@vitejs/plugin-react": "^4.6.0",
+    "devvit": "^0.15.1",
+    "esbuild": "^0.25.5",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "vitest": "^3.2.4"
+  }
+}
