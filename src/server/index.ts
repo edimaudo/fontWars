@@ -9,7 +9,7 @@ import {
   createServer,
   getServerPort,
 } from '@devvit/web/server';
-import { createTelemetryRouter } from '@devvit/analytics/server/reddit';
+//import { createTelemetryRouter } from '@devvit/analytics/server/reddit';
 import { generateDailyPuzzle } from './services/dailyPuzzle';
 import {
   buildInitPayload,
@@ -33,7 +33,7 @@ import type { ApiError, InitPayload, RevealPayload, SessionState } from '../shar
 import { serve } from '@hono/node-server';
 
 const app = new Hono();
-app.use(createTelemetryRouter());
+//app.use(createTelemetryRouter());
 
 function jsonError(message: string, status: 400 | 401 | 403 | 404 | 409 | 500, code?: string) {
   return { error: message, ...(code ? { code } : {}) } satisfies ApiError;
