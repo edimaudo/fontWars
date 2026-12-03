@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type MouseEvent } from 'react';
 import {
   getSavedTheme,
   saveTheme,
@@ -7,11 +7,11 @@ import {
 
 export interface SettingsPageProps {
   /** Return to the screen that opened Settings. */
-  onBack?: () => void;
+  onBack?: (event: MouseEvent<HTMLButtonElement>) => void;
   /** Alias used by the splash and game entrypoints. */
-  onClose?: () => void;
+  onClose?: (event: MouseEvent<HTMLButtonElement>) => void;
   /** Optional navigation back to the app landing screen. */
-  onHome?: () => void;
+  onHome?: (event: MouseEvent<HTMLButtonElement>) => void;
   /** Optional explicit label for the primary footer action. */
   returnLabel?: string;
   /** Hide the Home action when Settings is opened from the landing screen. */
