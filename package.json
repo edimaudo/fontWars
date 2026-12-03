@@ -11,7 +11,7 @@
     "dev:web-preview": "npm run content:generate && vite --host 0.0.0.0 --mode web-preview",
     "build:web-preview": "npm run content:generate -- --strict && vite build --mode web-preview",
     "build:client": "vite build",
-    "build:server": "esbuild src/server/index.ts --bundle --platform=node --format=cjs --target=node22 --external:@devvit/* --external:hono --outfile=dist/server/index.js",
+    "build:server": "esbuild src/server/index.ts --bundle --platform=node --format=cjs --target=node22 --external:@devvit/* --outfile=dist/server/index.js",
     "build": "npm run typecheck && npm run build:client && npm run build:server",
     "typecheck": "tsc --noEmit -p tsconfig.client.json && tsc --noEmit -p tsconfig.server.json && tsc --noEmit -p tsconfig.tests.json && tsc --noEmit -p tsconfig.buildtools.json",
     "test": "vitest run",
