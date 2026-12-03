@@ -22,7 +22,10 @@ function makeSfnt(seed: number, outline = 'glyf'): Buffer {
   return buffer;
 }
 
-function runManifest(fontFiles: Array<{ name: string; bytes: Buffer }>, words = '"one", "two", "three", "four", "five"'): { status: number; output: string; manifest?: string; previewContent?: string } {
+function runManifest(
+  fontFiles: Array<{ name: string; bytes: Buffer }>,
+  words = '"one", "two", "three", "four", "five"',
+): { status: number; output: string; manifest?: string; previewContent?: string } {
   const root = mkdtempSync(path.join(tmpdir(), 'fontwars-manifest-'));
   try {
     mkdirSync(path.join(root, 'scripts'), { recursive: true });
@@ -40,9 +43,21 @@ function runManifest(fontFiles: Array<{ name: string; bytes: Buffer }>, words = 
         cwd: root,
         stdio: ['ignore', 'pipe', 'pipe'],
       });
-    } catch (error) {
-      status = error.status ?? 1;
-      output = `${error.stdout ?? ''}${error.stderr ?? ''}`;
+    } catch (error: unknown) {
+      status = 1;
+      if (typeof error === 'object' && error !== null) {
+        const commandError = error as {
+          status?: unknown;
+          stdout?: unknown;
+          stderr?: unknown;
+        };
+        if (typeof commandError.status === 'number') status = commandError.status;
+        const stdout = typeof commandError.stdout === 'string' ? commandError.stdout : '';
+        const stderr = typeof commandError.stderr === 'string' ? commandError.stderr : '';
+        output = `${stdout}${stderr}`;
+      } else {
+        output = error instanceof Error ? error.message : String(error);
+      }
     }
     const manifestPath = path.join(root, 'src', 'server', 'generated-content.ts');
     const previewPath = path.join(root, 'public', 'preview-content.json');

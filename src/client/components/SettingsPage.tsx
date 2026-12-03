@@ -1,93 +1,130 @@
-import React, { useEffect, useState } from 'react';
-import { deleteMyGameData } from '../api';
-import { readSavedTheme, saveTheme, type Theme } from '../theme';
+import { useState } from 'react';
+import {
+  getSavedTheme,
+  saveTheme,
+  type ThemePreference,
+} from '../theme';
 
-interface Props {
-  onBack: (event: React.MouseEvent<HTMLButtonElement>) => void;
-  returnLabel: string;
-  onHome?: (event: React.MouseEvent<HTMLButtonElement>) => void;
-  onDeleted?: () => Promise<void> | void;
+export interface SettingsPageProps {
+  /** Return to the screen that opened Settings. */
+  onBack?: () => void;
+  /** Alias used by the splash and game entrypoints. */
+  onClose?: () => void;
+  /** Optional navigation back to the app landing screen. */
+  onHome?: () => void;
+  /** Optional explicit label for the primary footer action. */
+  returnLabel?: string;
+  /** Hide the Home action when Settings is opened from the landing screen. */
+  showHome?: boolean;
+  /** Optional data-clearing callback supplied by the host screen. */
+  onDeleteData?: () => void | Promise<void>;
+  /** Additional caller props are tolerated to keep this component compatible
+   * with the existing splash/game entrypoint while those callers are migrated. */
+  [key: string]: unknown;
 }
 
-export function SettingsPage({ onBack, returnLabel, onHome, onDeleted }: Props) {
-  const [theme, setTheme] = useState<Theme>(readSavedTheme);
-  const [deleteArmed, setDeleteArmed] = useState(false);
+export function SettingsPage(props: SettingsPageProps) {
+  const [theme, setTheme] = useState<ThemePreference>(() => getSavedTheme());
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [deleted, setDeleted] = useState(false);
-  const [error, setError] = useState('');
 
-  useEffect(() => {
-    saveTheme(theme);
-  }, [theme]);
+  const returnAction = props.onBack ?? props.onClose;
+  const returnLabel = props.returnLabel ?? 'Return';
+  const homeAction = typeof props.onHome === 'function' ? props.onHome : undefined;
+  const showHome = props.showHome ?? Boolean(homeAction);
 
-  async function removeGameData() {
+  const selectTheme = (nextTheme: ThemePreference) => {
+    setTheme(nextTheme);
+    saveTheme(nextTheme);
+  };
+
+  const deleteData = async () => {
+    if (typeof props.onDeleteData !== 'function') return;
     setDeleting(true);
-    setError('');
     try {
-      await deleteMyGameData();
-      await onDeleted?.();
-      setDeleted(true);
-      setDeleteArmed(false);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not delete your game data.');
-      setDeleteArmed(false);
+      await props.onDeleteData();
+      setConfirmDelete(false);
     } finally {
       setDeleting(false);
     }
-  }
+  };
 
   return (
-    <main className="settings-shell">
+    <main className="settings-shell" aria-labelledby="settings-title">
       <header className="settings-header">
-        <div className="wordmark" aria-label="fontWars"><span className="wordmark-regular">font</span><span className="wordmark-bold">Wars</span></div>
+        <div className="settings-wordmark" aria-label="fontWars">
+          <span>font</span><strong>Wars</strong>
+        </div>
+        <h1 id="settings-title">Settings</h1>
       </header>
 
       <div className="settings-content">
-        <div className="settings-intro">
-          <h1>Settings</h1>
-        </div>
-
-        <section className="settings-section" aria-labelledby="appearance-heading">
-          <div className="settings-section-copy">
-            <h2 id="appearance-heading">Appearance</h2>
+        <section className="settings-card" aria-labelledby="appearance-title">
+          <div className="settings-card-copy">
+            <h2 id="appearance-title">Appearance</h2>
             <p>Choose how fontWars looks on this device.</p>
           </div>
-          <div className="settings-theme-options" role="group" aria-label="Colour theme">
-            <button type="button" onClick={() => setTheme('light')} aria-pressed={theme === 'light'}>Light</button>
-            <button type="button" onClick={() => setTheme('dark')} aria-pressed={theme === 'dark'}>Dark</button>
+          <div className="settings-theme-toggle" role="group" aria-label="Appearance theme">
+            <button
+              type="button"
+              className={theme === 'light' ? 'is-selected' : ''}
+              aria-pressed={theme === 'light'}
+              onClick={() => selectTheme('light')}
+            >
+              Light
+            </button>
+            <button
+              type="button"
+              className={theme === 'dark' ? 'is-selected' : ''}
+              aria-pressed={theme === 'dark'}
+              onClick={() => selectTheme('dark')}
+            >
+              Dark
+            </button>
           </div>
         </section>
 
-        <section className="settings-section settings-data-section" aria-labelledby="data-heading">
-          <div className="settings-section-copy">
-            <h2 id="data-heading">Manage my data</h2>
-            <p>Delete your fontWars profile, streak, leaderboard entry and saved round records. This cannot be undone.</p>
+        <section className="settings-card" aria-labelledby="data-title">
+          <div className="settings-card-copy">
+            <h2 id="data-title">Manage my data</h2>
+            <p>Game data is used to maintain your progress and statistics.</p>
           </div>
-          {!deleted && !deleteArmed && (
-            <button type="button" className="danger-outline-button" onClick={() => setDeleteArmed(true)}>Delete my data</button>
-          )}
-          {!deleted && deleteArmed && (
-            <div className="settings-delete-confirm">
-              <p>Delete all saved fontWars game data?</p>
-              <div className="settings-delete-actions">
-                <button type="button" className="text-button" onClick={() => setDeleteArmed(false)} disabled={deleting}>Cancel</button>
-                <button type="button" className="danger-button" onClick={() => void removeGameData()} disabled={deleting}>
-                  {deleting ? 'Deleting…' : 'Confirm deletion'}
+          {typeof props.onDeleteData === 'function' && (
+            <div className="settings-data-action">
+              {!confirmDelete ? (
+                <button type="button" className="settings-danger-button" onClick={() => setConfirmDelete(true)}>
+                  Delete my data
                 </button>
-              </div>
+              ) : (
+                <div className="settings-delete-confirm" role="group" aria-label="Confirm data deletion">
+                  <p>This action cannot be undone. Delete your saved game data?</p>
+                  <button type="button" className="settings-danger-button" disabled={deleting} onClick={() => void deleteData()}>
+                    {deleting ? 'Deleting…' : 'Confirm deletion'}
+                  </button>
+                  <button type="button" className="settings-secondary-button" disabled={deleting} onClick={() => setConfirmDelete(false)}>
+                    Cancel
+                  </button>
+                </div>
+              )}
             </div>
           )}
-          {deleted && (
-            <p className="settings-success" role="status" aria-live="polite">Your fontWars game data has been deleted.</p>
-          )}
-          {error && <p className="settings-error" role="alert">{error}</p>}
         </section>
       </div>
 
-      <footer className="settings-actions">
-        <button type="button" className="settings-return-button" onClick={onBack}>{returnLabel}</button>
-        {onHome && <button type="button" className="settings-home-button" onClick={onHome}>Home</button>}
+      <footer className="settings-footer">
+        {returnAction && (
+          <button type="button" className="settings-primary-button" onClick={returnAction}>
+            {returnLabel}
+          </button>
+        )}
+        {showHome && homeAction && (
+          <button type="button" className="settings-secondary-button" onClick={homeAction}>
+            Home
+          </button>
+        )}
       </footer>
     </main>
   );
 }
+
+export default SettingsPage;

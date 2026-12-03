@@ -1,8 +1,6 @@
 {
   "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
   "name": "fontwars",
-  "version": "1.0.0",
-  "description": "A daily typographic identification duel. Five specimens. Twelve seconds each.",
   "post": {
     "dir": "dist/client",
     "entrypoints": {
@@ -24,20 +22,17 @@
     "reddit": {
       "enable": true,
       "scope": "moderator",
-      "asUser": [
-        "SUBMIT_COMMENT"
-      ]
+      "asUser": ["SUBMIT_COMMENT"]
     },
-    "journeys": true,
-    "notifications": true
+    "journeys": true
   },
   "settings": {
     "global": {
       "serverSalt": {
         "type": "string",
         "label": "Daily puzzle seed salt",
-        "isSecret": true,
-        "defaultValue": ""
+        "helpText": "Secret used to generate deterministic daily puzzles.",
+        "isSecret": true
       }
     },
     "subreddit": {

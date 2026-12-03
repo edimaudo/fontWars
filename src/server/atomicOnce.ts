@@ -1,5 +1,7 @@
+import { readTransactionString } from './redisTransactionValue';
+
 interface AtomicTransaction {
-  hGet(key: string, field: string): Promise<string | null | undefined>;
+  hGet(key: string, field: string): Promise<unknown>;
   hSet(key: string, fields: Record<string, string>): Promise<unknown>;
   hIncrBy(key: string, field: string, amount: number): Promise<unknown>;
   expire(key: string, seconds: number): Promise<unknown>;
@@ -28,7 +30,11 @@ export interface AtomicOnceResult {
   value: string;
 }
 
-/** Writes a per-user marker and all dependent aggregate increments in one transaction. */
+/**
+ * Write a per-user marker and all dependent aggregate increments atomically.
+ * The marker key is watched so concurrent retries for the same user/action
+ * cannot both increment community totals.
+ */
 export async function applyOnce(
   client: AtomicRedisClient,
   markerKey: string,
@@ -39,8 +45,12 @@ export async function applyOnce(
 ): Promise<AtomicOnceResult> {
   for (let attempt = 0; attempt < 4; attempt += 1) {
     const transaction = await client.watch(markerKey);
-    const existing = await transaction.hGet(markerKey, markerField);
-    if (existing) {
+    const existing = await readTransactionString(
+      transaction.hGet(markerKey, markerField),
+      'HGET',
+    );
+
+    if (existing !== null && existing !== undefined) {
       await transaction.unwatch();
       return { applied: false, value: existing };
     }
@@ -53,7 +63,14 @@ export async function applyOnce(
     for (const expiry of expiries) {
       await transaction.expire(expiry.key, expiry.seconds);
     }
-    if (await transaction.exec() !== null) return { applied: true, value: markerValue };
+
+    // A null EXEC result means a watched key changed. The next attempt reads
+    // the marker again; it will return applied:false if another request won.
+    if (await transaction.exec() !== null) {
+      return { applied: true, value: markerValue };
+    }
   }
+
   throw new Error('The update could not be recorded safely. Retry the action.');
 }
+

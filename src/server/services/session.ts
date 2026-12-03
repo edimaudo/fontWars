@@ -4,9 +4,11 @@ import { getFont, getRoundContent, getRoundFontOptions, getTargetSpecimen } from
 import { completeProfileDay, parseProfile, type PlayerProfile } from './profile';
 import { redisKeys, ROUND_COUNT, SESSION_TTL_SECONDS, IDENTITY_TTL_SECONDS, DAILY_STATS_RETENTION_SECONDS } from '../config';
 import { acquireRedisLease } from '../redisLease';
+import { readTransactionString } from '../redisTransactionValue';
 import { applyOnce } from '../atomicOnce';
 import { redis } from '@devvit/redis';
 import { notifications, reddit, settings, context } from '@devvit/web/server';
+import { asRedditPostId, asRedditUserId } from '../redditIds';
 import { scoreRound, percentileFromRank } from '../../shared/scoring';
 import type { ActiveRoundPayload, RevealPayload } from '../../shared/types';
 
@@ -27,10 +29,10 @@ export async function currentIdentity(): Promise<Identity | null> {
   const username = await reddit.getCurrentUsername();
   if (!username) return null;
   return {
-    userId: String(ctx.userId),
+    userId: asRedditUserId(ctx.userId),
     username,
     subredditName: ctx.subredditName,
-    postId: ctx.postId,
+    postId: asRedditPostId(ctx.postId),
   };
 }
 
@@ -87,7 +89,7 @@ export async function resolvePostDate(postId: string, today: string): Promise<{ 
   let inferred = today;
   if (!mapped) {
     try {
-      const post = await reddit.getPostById(postId);
+      const post = await reddit.getPostById(asRedditPostId(postId));
       const createdAt = post.createdAt instanceof Date ? post.createdAt : new Date(post.createdAt as unknown as string | number);
       if (Number.isFinite(createdAt.getTime())) inferred = createdAt.toISOString().slice(0, 10);
     } catch {
@@ -177,7 +179,10 @@ async function saveSessionAndSubmission(
 
   for (let attempt = 0; attempt < 4; attempt += 1) {
     const transaction = await redis.watch(sessionKey, submissionKey);
-    const existing = await transaction.hGet(submissionKey, roundField);
+    const existing = await readTransactionString(
+      transaction.hGet(submissionKey, roundField),
+      'HGET',
+    );
     if (existing) {
       await transaction.unwatch();
       try {
@@ -227,14 +232,14 @@ export async function getProfile(userId: string): Promise<PlayerProfile> {
   const key = redisKeys.user(userId);
   const raw = await redis.get(key);
   if (raw) await redis.expire(key, IDENTITY_TTL_SECONDS);
-  return parseProfile(raw);
+  return parseProfile(raw ?? null);
 }
 
 export async function getPushState(userId: string): Promise<{ available: boolean; optedIn: boolean }> {
   const enabled = await settings.get('pushNotificationsEnabled');
   if (enabled !== true) return { available: false, optedIn: false };
   try {
-    return { available: true, optedIn: await notifications.isOptedIn(userId) };
+    return { available: true, optedIn: await notifications.isOptedIn(asRedditUserId(userId)) };
   } catch {
     return { available: false, optedIn: false };
   }
@@ -440,7 +445,6 @@ export async function submitRound(
     triviaNote: content.triviaNote,
   };
 
-  // Archive play is read-only: use the historical crowd split without mutating it.
   const distribution = await crowdDistribution(session.date, session.currentRound);
   result.crowdDistribution = distribution;
   session.rounds.push(result);
@@ -506,4 +510,3 @@ export function buildShareComment(session: SessionState, editionNumber: number):
     `Streak: ${session.streak} 🔥`,
   ].join('\n');
 }
-

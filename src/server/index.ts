@@ -20,6 +20,7 @@ import { IDENTITY_TTL_SECONDS, redisKeys } from './config';
 import { acquireRedisLease } from './redisLease';
 import { MAX_ACCEPTED_ELAPSED_MS } from '../shared/scoring';
 import { createDailyPost, ensureDailyShareThread, sendDailyPushBatch } from './scheduler/dailyDrop';
+import { asRedditPostId, asRedditUserId } from './redditIds';
 import type { ApiError, InitPayload, RevealPayload, SessionState } from '../shared/types';
 
 const app = new Hono();
@@ -225,7 +226,7 @@ app.post('/api/share', async (c) => {
 
     const prior = await redis.get(shareKey);
     if (prior === 'pending') {
-      return c.json(jsonError('Reddit has not confirmed the previous share attempt. Check the pinned daily thread before retrying to avoid a duplicate comment.', 409, 'SHARE_UNCONFIRMED'), 409);
+      return c.json(jsonError('Reddit has not confirmed the previous share attempt. Check the pinned thread before retrying to avoid a duplicate comment.', 409, 'SHARE_UNCONFIRMED'), 409);
     }
     if (prior && prior !== 'pending') {
       ctx.session.hasCommented = true;
@@ -234,8 +235,6 @@ app.post('/api/share', async (c) => {
     }
     if (ctx.session.hasCommented) return c.json({ posted: true, alreadyPosted: true });
 
-    // Persist intent before the external Reddit action. If the process crashes after
-    // Reddit accepts the comment, the retry will not blindly publish a duplicate.
     await redis.set(shareKey, 'pending');
     await redis.expire(shareKey, IDENTITY_TTL_SECONDS);
     const text = buildShareComment(ctx.session, ctx.puzzle.editionNumber);
@@ -298,7 +297,7 @@ app.post('/api/notifications', async (c) => {
   try {
     if (body.enabled) await notifications.optInCurrentUser();
     else await notifications.optOutCurrentUser();
-    const optedIn = await notifications.isOptedIn(ctx.identity.userId);
+    const optedIn = await notifications.isOptedIn(asRedditUserId(ctx.identity.userId));
     return c.json({ available: true, optedIn });
   } catch (error) {
     console.error('fontWars notification opt-in failed', error);
@@ -397,7 +396,7 @@ app.get('/api/leaderboard', async (c) => {
   const entries = await redis.zRange(redisKeys.leaderboard(date), 0, 9, { by: 'rank', reverse: true });
   const names = await Promise.all(entries.map(async (item) => {
     try {
-      const user = await reddit.getUserById(item.member);
+      const user = await reddit.getUserById(asRedditUserId(item.member));
       return { username: user?.username ?? 'Redditor', score: item.score };
     } catch {
       return { username: 'Redditor', score: item.score };
@@ -427,7 +426,8 @@ app.post('/internal/triggers/comment-delete', async (c) => {
   if (!commentId) return c.json({ status: 'ignored' });
   try {
     const indexedPostId = await redis.get(redisKeys.shareAnchorIndex(commentId));
-    const threadPostId = indexedPostId ?? input.postId ?? input.parentId;
+    const parentPostId = input.parentId?.startsWith('t3_') ? input.parentId : undefined;
+    const threadPostId = indexedPostId ?? input.postId ?? parentPostId;
     if (threadPostId && await redis.get(redisKeys.shareThread(threadPostId)) === commentId) {
       await redis.del(redisKeys.shareThread(threadPostId));
     }
@@ -486,7 +486,7 @@ app.post('/internal/scheduler/daily-push-batch', async (c) => {
   const data = input.data;
   if (!data?.date || !data.postId) return c.json({ status: 'ignored' });
   try {
-    const result = await sendDailyPushBatch({ date: data.date, postId: data.postId, cursor: data.cursor ?? '' });
+    const result = await sendDailyPushBatch({ date: data.date, postId: asRedditPostId(data.postId), cursor: data.cursor ?? '' });
     return c.json({ status: 'ok', ...result });
   } catch (error) {
     console.error('fontWars notification campaign failed', error);

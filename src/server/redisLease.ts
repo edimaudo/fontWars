@@ -1,8 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { redis } from '@devvit/redis';
+import { readTransactionString } from './redisTransactionValue';
 
+/**
+ * The Devvit transaction client queues writes after MULTI. Its read methods
+ * are documented to return Redis values at runtime, although the current SDK
+ * declaration models them as TxClientLike. Promise<unknown> accurately
+ * describes the boundary without lying about the result type.
+ */
 interface LeaseTransaction {
-  get(key: string): Promise<string | null | undefined>;
+  get(key: string): Promise<unknown>;
   unwatch(): Promise<unknown>;
   multi(): Promise<unknown>;
   set(key: string, value: string): Promise<unknown>;
@@ -20,9 +27,10 @@ export interface RedisLease {
 }
 
 /**
- * Acquire a short-lived, token-owned lease with WATCH/MULTI/EXEC. This keeps
- * lock creation and its expiry in one atomic transaction, avoiding a stuck
- * lock if a worker exits between SETNX and EXPIRE.
+ * Acquire a token-owned lease with WATCH/MULTI/EXEC. The lease value and TTL
+ * are committed together. A worker can only release the lease if it still
+ * owns the token, so an expired/reacquired lease cannot be deleted by its
+ * previous owner.
  */
 export async function acquireLeaseWithClient(
   client: LeaseRedisClient,
@@ -32,11 +40,12 @@ export async function acquireLeaseWithClient(
 ): Promise<RedisLease | null> {
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const transaction = await client.watch(key);
-    const current = await transaction.get(key);
+    const current = await readTransactionString(transaction.get(key), 'GET');
     if (current) {
       await transaction.unwatch();
       return null;
     }
+
     await transaction.multi();
     await transaction.set(key, token);
     await transaction.expire(key, ttlSeconds);
@@ -46,7 +55,7 @@ export async function acquireLeaseWithClient(
     return {
       release: async () => {
         const releaseTransaction = await client.watch(key);
-        const owner = await releaseTransaction.get(key);
+        const owner = await readTransactionString(releaseTransaction.get(key), 'GET');
         if (owner !== token) {
           await releaseTransaction.unwatch();
           return;
