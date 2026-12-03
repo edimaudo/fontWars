@@ -1,6 +1,14 @@
 import { Hono } from 'hono';
 import { redis } from '@devvit/redis';
-import { context, notifications, reddit, settings } from '@devvit/web/server';
+//import { context, notifications, reddit, settings } from '@devvit/web/server';
+import {
+  context,
+  notifications,
+  reddit,
+  settings,
+  createServer,
+  getServerPort,
+} from '@devvit/web/server';
 import { createTelemetryRouter } from '@devvit/analytics/server/reddit';
 import { generateDailyPuzzle } from './services/dailyPuzzle';
 import {
@@ -22,6 +30,7 @@ import { MAX_ACCEPTED_ELAPSED_MS } from '../shared/scoring';
 import { createDailyPost, ensureDailyShareThread, sendDailyPushBatch } from './scheduler/dailyDrop';
 import { asRedditPostId, asRedditUserId } from './redditIds';
 import type { ApiError, InitPayload, RevealPayload, SessionState } from '../shared/types';
+import { serve } from '@hono/node-server';
 
 const app = new Hono();
 app.use(createTelemetryRouter());
@@ -504,4 +513,9 @@ app.post('/internal/menu/create-daily-post', async (c) => {
   }
 });
 
-export default app;
+//export default app;
+serve({
+  fetch: app.fetch,
+  createServer,
+  port: getServerPort(),
+});
