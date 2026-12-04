@@ -1,6 +1,6 @@
 {
   "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
-  "name": "fontwars",
+  "name": "font-wars",
   "post": {
     "dir": "dist/client",
     "entrypoints": {
@@ -22,7 +22,9 @@
     "reddit": {
       "enable": true,
       "scope": "moderator",
-      "asUser": ["SUBMIT_COMMENT"]
+      "asUser": [
+        "SUBMIT_COMMENT"
+      ]
     },
     "journeys": true
   },
