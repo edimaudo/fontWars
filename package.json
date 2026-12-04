@@ -1,8 +1,8 @@
 {
-  "name": "fontwars",
-  "version": "1.0.0",
+  "name": "font-wars",
+  "version": "0.0.0",
   "private": true,
-  "description": "fontWars \u2014 a daily typographic identification duel for Reddit Devvit Web",
+  "description": "fontWars — a daily typographic identification duel for Reddit Devvit Web",
   "engines": {
     "node": ">=24.18.0"
   },
@@ -26,9 +26,10 @@
     "dev:watch": "node scripts/watch-devvit.mjs"
   },
   "dependencies": {
-    "@devvit/analytics": "^0.15.0",
-    "@devvit/redis": "^0.15.0",
-    "@devvit/web": "^0.15.0",
+    "@devvit/analytics": "0.15.6",
+    "@devvit/redis": "0.15.6",
+    "@devvit/web": "0.15.6",
+    "@hono/node-server": "^2.1.6",
     "hono": "^4.8.2",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
@@ -38,10 +39,12 @@
     "@types/react": "^19.1.8",
     "@types/react-dom": "^19.1.7",
     "@vitejs/plugin-react": "^4.6.0",
-    "devvit": "^0.15.1",
+    "devvit": "0.15.6",
     "esbuild": "^0.25.5",
     "typescript": "^5.8.3",
     "vite": "^6.3.5",
     "vitest": "^3.2.4"
-  }
+  },
+  "type": "module",
+  "license": "BSD-3-Clause"
 }
