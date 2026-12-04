@@ -4,7 +4,6 @@ import { getFont, getRoundContent, getRoundFontOptions, getTargetSpecimen } from
 import { completeProfileDay, parseProfile, type PlayerProfile } from './profile';
 import { redisKeys, ROUND_COUNT, SESSION_TTL_SECONDS, IDENTITY_TTL_SECONDS, DAILY_STATS_RETENTION_SECONDS } from '../config';
 import { acquireRedisLease } from '../redisLease';
-import { readTransactionString } from '../redisTransactionValue';
 import { applyOnce } from '../atomicOnce';
 import { redis } from '@devvit/redis';
 import { notifications, reddit, settings, context } from '@devvit/web/server';
@@ -179,10 +178,8 @@ async function saveSessionAndSubmission(
 
   for (let attempt = 0; attempt < 4; attempt += 1) {
     const transaction = await redis.watch(sessionKey, submissionKey);
-    const existing = await readTransactionString(
-      transaction.hGet(submissionKey, roundField),
-      'HGET',
-    );
+    // Transaction reads return the transaction client, so read through the regular Redis client.
+    const existing = await redis.hGet(submissionKey, roundField);
     if (existing) {
       await transaction.unwatch();
       try {

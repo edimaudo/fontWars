@@ -6,13 +6,16 @@ class MemoryRedis {
   private readonly versions = new Map<string, number>();
   readonly expiries = new Map<string, number>();
 
+  async hGet(key: string, field: string): Promise<string | undefined> {
+    return this.hashes.get(key)?.get(field);
+  }
+
   async watch(...keys: string[]) {
     const watched = new Map(keys.map((key) => [key, this.versions.get(key) ?? 0]));
     const commands: Array<{ type: string; key: string; field?: string; value?: string | number }> = [];
     let queued = false;
     const redis = this;
     return {
-      hGet: async (key: string, field: string) => redis.hashes.get(key)?.get(field) ?? null,
       unwatch: async () => { commands.length = 0; },
       multi: async () => { queued = true; },
       hSet: async (key: string, values: Record<string, string>) => {
@@ -42,7 +45,9 @@ class MemoryRedis {
     };
   }
 
-  value(key: string, field: string): string | undefined { return this.hashes.get(key)?.get(field); }
+  value(key: string, field: string): string | undefined {
+    return this.hashes.get(key)?.get(field);
+  }
 }
 
 describe('atomic once-only updates', () => {

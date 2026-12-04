@@ -1,24 +1,20 @@
 import { randomUUID } from 'node:crypto';
 import { redis } from '@devvit/redis';
-import { readTransactionString } from './redisTransactionValue';
 
-/**
- * The Devvit transaction client queues writes after MULTI. Its read methods
- * are documented to return Redis values at runtime, although the current SDK
- * declaration models them as TxClientLike. Promise<unknown> accurately
- * describes the boundary without lying about the result type.
- */
 interface LeaseTransaction {
-  get(key: string): Promise<unknown>;
   unwatch(): Promise<unknown>;
   multi(): Promise<unknown>;
-  set(key: string, value: string): Promise<unknown>;
-  expire(key: string, seconds: number): Promise<unknown>;
-  exec(): Promise<unknown[] | null>;
   del(...keys: string[]): Promise<unknown>;
+  exec(): Promise<unknown[] | null>;
 }
 
 interface LeaseRedisClient {
+  get(key: string): Promise<string | undefined>;
+  set(
+    key: string,
+    value: string,
+    options?: { nx?: boolean; expiration?: Date },
+  ): Promise<string>;
   watch(...keys: string[]): Promise<LeaseTransaction>;
 }
 
@@ -27,10 +23,8 @@ export interface RedisLease {
 }
 
 /**
- * Acquire a token-owned lease with WATCH/MULTI/EXEC. The lease value and TTL
- * are committed together. A worker can only release the lease if it still
- * owns the token, so an expired/reacquired lease cannot be deleted by its
- * previous owner.
+ * Acquire a lease with Redis SET NX and an expiry. SET NX is atomic, so two
+ * workers cannot acquire the same lease simultaneously.
  */
 export async function acquireLeaseWithClient(
   client: LeaseRedisClient,
@@ -38,37 +32,34 @@ export async function acquireLeaseWithClient(
   ttlSeconds: number,
   token: string,
 ): Promise<RedisLease | null> {
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    const transaction = await client.watch(key);
-    const current = await readTransactionString(transaction.get(key), 'GET');
-    if (current) {
-      await transaction.unwatch();
-      return null;
-    }
+  const result = await client.set(key, token, {
+    nx: true,
+    expiration: new Date(Date.now() + ttlSeconds * 1000),
+  });
 
-    await transaction.multi();
-    await transaction.set(key, token);
-    await transaction.expire(key, ttlSeconds);
-    const committed = await transaction.exec();
-    if (committed === null) continue;
+  if (result !== 'OK') return null;
 
-    return {
-      release: async () => {
-        const releaseTransaction = await client.watch(key);
-        const owner = await readTransactionString(releaseTransaction.get(key), 'GET');
-        if (owner !== token) {
-          await releaseTransaction.unwatch();
-          return;
-        }
-        await releaseTransaction.multi();
-        await releaseTransaction.del(key);
-        await releaseTransaction.exec();
-      },
-    };
-  }
-  return null;
+  return {
+    release: async () => {
+      // Watch the key so a lease reacquired by another worker is not deleted.
+      const transaction = await client.watch(key);
+      const owner = await client.get(key);
+
+      if (owner !== token) {
+        await transaction.unwatch();
+        return;
+      }
+
+      await transaction.multi();
+      await transaction.del(key);
+      await transaction.exec();
+    },
+  };
 }
 
-export function acquireRedisLease(key: string, ttlSeconds = 30): Promise<RedisLease | null> {
+export function acquireRedisLease(
+  key: string,
+  ttlSeconds = 30,
+): Promise<RedisLease | null> {
   return acquireLeaseWithClient(redis, key, ttlSeconds, randomUUID());
 }

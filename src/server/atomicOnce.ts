@@ -1,7 +1,4 @@
-import { readTransactionString } from './redisTransactionValue';
-
 interface AtomicTransaction {
-  hGet(key: string, field: string): Promise<unknown>;
   hSet(key: string, fields: Record<string, string>): Promise<unknown>;
   hIncrBy(key: string, field: string, amount: number): Promise<unknown>;
   expire(key: string, seconds: number): Promise<unknown>;
@@ -12,6 +9,7 @@ interface AtomicTransaction {
 
 interface AtomicRedisClient {
   watch(...keys: string[]): Promise<AtomicTransaction>;
+  hGet(key: string, field: string): Promise<string | undefined>;
 }
 
 export interface AtomicIncrement {
@@ -45,10 +43,8 @@ export async function applyOnce(
 ): Promise<AtomicOnceResult> {
   for (let attempt = 0; attempt < 4; attempt += 1) {
     const transaction = await client.watch(markerKey);
-    const existing = await readTransactionString(
-      transaction.hGet(markerKey, markerField),
-      'HGET',
-    );
+    // Transaction reads return the transaction client, so read via the regular client.
+    const existing = await client.hGet(markerKey, markerField);
 
     if (existing !== null && existing !== undefined) {
       await transaction.unwatch();
@@ -64,8 +60,7 @@ export async function applyOnce(
       await transaction.expire(expiry.key, expiry.seconds);
     }
 
-    // A null EXEC result means a watched key changed. The next attempt reads
-    // the marker again; it will return applied:false if another request won.
+    // A null EXEC result means a watched key changed. Retry and read the marker again.
     if (await transaction.exec() !== null) {
       return { applied: true, value: markerValue };
     }
@@ -73,4 +68,3 @@ export async function applyOnce(
 
   throw new Error('The update could not be recorded safely. Retry the action.');
 }
-

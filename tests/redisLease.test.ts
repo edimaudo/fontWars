@@ -2,9 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { acquireLeaseWithClient } from '../src/server/redisLease';
 
 interface PendingCommand {
-  method: 'set' | 'expire' | 'del';
+  method: 'del';
   key: string;
-  value?: string | number;
 }
 
 class MemoryRedis {
@@ -12,21 +11,38 @@ class MemoryRedis {
   private readonly versions = new Map<string, number>();
   readonly expiries = new Map<string, number>();
 
+  async get(key: string): Promise<string | undefined> {
+    return this.values.get(key);
+  }
+
+  async set(
+    key: string,
+    value: string,
+    options?: { nx?: boolean; expiration?: Date },
+  ): Promise<string> {
+    if (options?.nx && this.values.has(key)) return '';
+
+    this.values.set(key, value);
+    this.versions.set(key, (this.versions.get(key) ?? 0) + 1);
+
+    if (options?.expiration) {
+      this.expiries.set(
+        key,
+        Math.max(1, Math.ceil((options.expiration.getTime() - Date.now()) / 1000)),
+      );
+    }
+
+    return 'OK';
+  }
+
   async watch(...keys: string[]) {
     const watched = new Map(keys.map((key) => [key, this.versions.get(key) ?? 0]));
     const commands: PendingCommand[] = [];
     let queued = false;
     const client = this;
     return {
-      get: async (key: string) => client.values.get(key) ?? null,
       unwatch: async () => { commands.length = 0; },
       multi: async () => { queued = true; },
-      set: async (key: string, value: string) => {
-        if (queued) commands.push({ method: 'set', key, value });
-      },
-      expire: async (key: string, seconds: number) => {
-        if (queued) commands.push({ method: 'expire', key, value: seconds });
-      },
       del: async (...keysToDelete: string[]) => {
         if (queued) keysToDelete.forEach((key) => commands.push({ method: 'del', key }));
       },
@@ -35,13 +51,11 @@ class MemoryRedis {
           if ((client.versions.get(key) ?? 0) !== version) return null;
         }
         for (const command of commands) {
-          if (command.method === 'set') client.values.set(command.key, String(command.value));
-          if (command.method === 'expire') client.expiries.set(command.key, Number(command.value));
           if (command.method === 'del') {
             client.values.delete(command.key);
             client.expiries.delete(command.key);
+            client.versions.set(command.key, (client.versions.get(command.key) ?? 0) + 1);
           }
-          client.versions.set(command.key, (client.versions.get(command.key) ?? 0) + 1);
         }
         return commands.map(() => 'OK');
       },
@@ -52,7 +66,10 @@ class MemoryRedis {
     this.values.set(key, value);
     this.versions.set(key, (this.versions.get(key) ?? 0) + 1);
   }
-  getRaw(key: string) { return this.values.get(key) ?? null; }
+
+  getRaw(key: string) {
+    return this.values.get(key) ?? null;
+  }
 }
 
 describe('Redis lease acquisition', () => {
